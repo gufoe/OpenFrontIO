@@ -2,6 +2,17 @@
   "categories": ["featured", "europe", "new"],
   "featured_rank": 1,
   "id": "Ventotene",
+  "layers": [
+    {
+      "id": "ventotene-land",
+      "nukeable": true,
+      "placement": "land"
+    },
+    {
+      "id": "ventotene-water",
+      "placement": "water"
+    }
+  ],
   "map": {
     "height": 1272,
     "num_land_tiles": 425863,

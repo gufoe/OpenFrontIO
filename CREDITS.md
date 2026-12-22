@@ -180,7 +180,7 @@ Public Domain
 
 ### Ventotene Map
 
-Coastline and breakwaters: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Licensed under ODbL
+Coastline, breakwaters, buildings, roads and land cover: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Licensed under ODbL
 
 Elevation: Tarquini S., I. Isola, M. Favalli, A. Battistini, G. Dotta (2023). TINITALY, a digital elevation model of Italy with a 10 meters cell size (Version 1.1). Istituto Nazionale di Geofisica e Vulcanologia (INGV). https://doi.org/10.13127/tinitaly/1.1  
 Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modified: resampled, smoothed and converted to terrain levels.

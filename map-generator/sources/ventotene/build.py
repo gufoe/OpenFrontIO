@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Builds the OpenFront source image and info.json for Ventotene and Santo Stefano.
+"""Builds the OpenFront source image, painted layers and info.json for Ventotene and Santo Stefano.
 
-Inputs in data/: osm.json (OpenStreetMap coastline, via Overpass) and
+Inputs in data/: osm.json and landcover.json (OpenStreetMap, via Overpass) and
 w45085_s10.zip (TINITALY 1.1 elevation, 10 m, UTM 32N).
 Then run in the game repo: npm run gen-maps -- --maps=ventotene
 """
@@ -14,6 +14,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
+
+from paint import paint
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parents[1] / "assets/maps/ventotene"
@@ -144,6 +146,7 @@ def main():
 
     OUT.mkdir(parents=True, exist_ok=True)
     Image.fromarray(rgba).save(OUT / "image.png", optimize=True)
+    paint(land, elevation, METRES_PER_TILE, to_px, OUT)
     info = {
         "$schema": "../../../info.schema.json",
         "id": "Ventotene",
@@ -153,6 +156,10 @@ def main():
         "featured_rank": 1,
         "description": "Ventotene and Santo Stefano, two small volcanic islands in the Tyrrhenian Sea.",
         "location": {"lat": 40.7931, "lon": 13.4266},
+        "layers": [
+            {"id": "ventotene-land", "placement": "land", "nukeable": True},
+            {"id": "ventotene-water", "placement": "water"},
+        ],
         "nations": nations,
     }
     (OUT / "info.json").write_text(json.dumps(info, indent=2, ensure_ascii=False) + "\n")

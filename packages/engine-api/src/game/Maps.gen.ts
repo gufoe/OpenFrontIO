@@ -2891,6 +2891,10 @@ export const maps: readonly MapInfo[] = [
     categories: ["featured", "europe", "new"],
     defaultNationCount: 8,
     featuredRank: 1,
+    layers: [
+      { id: "ventotene-land", placement: "land", nukeable: true },
+      { id: "ventotene-water", placement: "water" },
+    ],
     descriptionKey: "map_description.ventotene",
     location: { lat: 40.7931, lon: 13.4266 },
   },
