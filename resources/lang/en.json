@@ -3155,6 +3155,11 @@
     "title": "Enjoying OpenFront?",
     "visit_store": "Visit store"
   },
+  "quick_play": {
+    "hint": "To change a preset or add your own, open Solo or Create Lobby, choose the settings and save them under Presets.",
+    "lobby": "Open Lobby",
+    "solo": "Play Solo"
+  },
   "radial_menu": {
     "delete_unit_description": "Click to delete the nearest unit",
     "delete_unit_title": "Delete Unit",

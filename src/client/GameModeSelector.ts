@@ -2,7 +2,7 @@ import { GameMapType, GameType } from "@openfront/engine-api/game/GameTypes";
 import { UserMeResponse } from "@openfront/shared/ApiSchemas";
 import { PublicGameInfo, PublicGames } from "@openfront/shared/WireSchemas";
 import { html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, state } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { ClientEnv } from "src/client/ClientEnv";
 import { getDesktopSessionState } from "./Auth";
 import {
@@ -29,8 +29,10 @@ import { showInGameAlert } from "./InGameModal";
 import type { JoinLobbyModal } from "./JoinLobbyModal";
 import { whenModalLoaded } from "./LazyModals";
 import { all, on, whileConnected } from "./Lifecycle";
+import { LOBBY_PRESETS_KEY, type LobbyPreset } from "./LobbyPresets";
 import { PublicLobbySocket } from "./LobbySocket";
 import type { JoinLobbyEvent } from "./Main";
+import { quickPlayPresets } from "./QuickPlayPresets";
 import {
   PLAY_SCENARIO_EVENT,
   type PlayScenarioRequest,
@@ -51,10 +53,12 @@ import {
 import type { SinglePlayerModal } from "./SinglePlayerModal";
 import { lastUserMeResponse } from "./UserMeBroadcast";
 import { UsernameInput } from "./UsernameInput";
+import { USER_SETTINGS_CHANGED_EVENT, UserSettings } from "./UserSettings";
 import {
   calculateServerTimeOffset,
   getGameModeLabel,
   getGamesPlayed,
+  getMapName,
   getSecondsUntilServerTimestamp,
   reloadForUpdate,
   renderDuration,
@@ -304,6 +308,9 @@ export function shouldBlockJoin(
 
 @customElement("game-mode-selector")
 export class GameModeSelector extends LitElement {
+  /** Saved presets and the private game buttons, without the public lobbies. */
+  @property({ type: Boolean }) simple = false;
+  private userSettings = new UserSettings();
   @state() private lobbies: PublicGames | null = null;
   @state() private inputValid: boolean = true;
   @state() private desktopUpdateState: DesktopUpdateState | null = null;
@@ -413,6 +420,11 @@ export class GameModeSelector extends LitElement {
         on(document, "join-lobby", this.onJoinLobby),
         on(document, "leave-lobby", this.onLeaveLobby),
         on(document, "menu-restored", this.onLeaveLobby),
+        on(
+          window,
+          `${USER_SETTINGS_CHANGED_EVENT}:${LOBBY_PRESETS_KEY}`,
+          this.onPresetsChanged,
+        ),
       ),
     );
   }
@@ -489,6 +501,8 @@ export class GameModeSelector extends LitElement {
       this.handleUpdateAvailable();
     }
   };
+
+  private onPresetsChanged = () => this.requestUpdate();
 
   private handleValidityChange = (e: Event) => {
     this.inputValid = (e as CustomEvent).detail?.isValid ?? true;
@@ -665,7 +679,96 @@ export class GameModeSelector extends LitElement {
     this.requestUpdate();
   }
 
+  private renderSimple() {
+    return html`
+      <div class="flex flex-col gap-4 w-full px-4 pb-4 sm:px-0 sm:pb-0">
+        ${quickPlayPresets(this.userSettings).map((p) => this.renderPreset(p))}
+        <div class="grid grid-cols-3 gap-4 h-14">
+          ${this.renderSmallActionCard(
+            "solo",
+            translateText("main.solo"),
+            this.openSinglePlayerModal,
+          )}
+          ${this.renderSmallActionCard(
+            "create-lobby",
+            translateText("main.create"),
+            this.openHostLobby,
+            SECONDARY_ACTION,
+            undefined,
+            true,
+          )}
+          ${this.renderSmallActionCard(
+            "join-lobby",
+            translateText("main.join"),
+            this.openJoinLobby,
+            SECONDARY_ACTION,
+            this.hostedLobbyCount(),
+            true,
+          )}
+        </div>
+        <p class="text-center text-sm text-white/50">
+          ${translateText("quick_play.hint")}
+        </p>
+      </div>
+    `;
+  }
+
+  private renderPreset(preset: LobbyPreset) {
+    return html`
+      <section
+        data-preset=${preset.name}
+        class="flex flex-col sm:flex-row sm:items-center gap-4 rounded-2xl bg-surface p-4 sm:p-6"
+      >
+        <div class="flex-1 min-w-0">
+          <h2 class="truncate text-xl font-bold text-white">${preset.name}</h2>
+          <p class="text-sm text-white/60">${this.presetSummary(preset)}</p>
+        </div>
+        <div class="grid grid-cols-2 gap-4 h-14 sm:w-96 shrink-0">
+          ${this.renderSmallActionCard(
+            "preset-solo",
+            translateText("quick_play.solo"),
+            () => this.startPresetSolo(preset),
+            PRIMARY_ACTION,
+          )}
+          ${this.renderSmallActionCard(
+            "preset-lobby",
+            translateText("quick_play.lobby"),
+            () => this.openHost({ preset }),
+            PRIMARY_ACTION,
+            undefined,
+            true,
+          )}
+        </div>
+      </section>
+    `;
+  }
+
+  private presetSummary({ config }: LobbyPreset): string {
+    const parts = [
+      config.useRandomMap
+        ? translateText("map.random")
+        : getMapName(config.gameMap),
+      translateText(`difficulty.${config.difficulty.toLowerCase()}`),
+    ];
+    if (config.goldMultiplier && config.goldMultiplierValue !== undefined) {
+      parts.push(
+        translateText("public_game_modifier.gold_multiplier", {
+          amount: config.goldMultiplierValue,
+        }),
+      );
+    }
+    if (config.startingGold && config.startingGoldValue !== undefined) {
+      parts.push(
+        translateText("public_game_modifier.starting_gold", {
+          amount: config.startingGoldValue,
+        }),
+      );
+    }
+    return parts.join(" · ");
+  }
+
   render() {
+    if (this.simple) return this.renderSimple();
     const ffa = this.lobbies?.games?.["ffa"]?.[0];
     const teams = this.lobbies?.games?.["team"]?.[0];
     const special = this.lobbies?.games?.["special"]?.[0];
@@ -886,6 +989,17 @@ export class GameModeSelector extends LitElement {
     });
   }
 
+  private startPresetSolo(preset: LobbyPreset) {
+    if (this.inLobby) return;
+    if (!this.validateUsername()) return;
+    whenModalLoaded("single-player-modal", () => {
+      if (this.inLobby) return;
+      void (
+        document.querySelector("single-player-modal") as SinglePlayerModal
+      )?.startPreset(preset.config);
+    });
+  }
+
   // Handled in Main, which also serves the help page's tutorial button.
   private startTutorial = () => {
     if (this.inLobby) return;
@@ -1000,7 +1114,14 @@ export class GameModeSelector extends LitElement {
   }
 
   private renderSmallActionCard(
-    action: "solo" | "tutorial" | "create-lobby" | "ranked" | "join-lobby",
+    action:
+      | "solo"
+      | "tutorial"
+      | "create-lobby"
+      | "ranked"
+      | "join-lobby"
+      | "preset-solo"
+      | "preset-lobby",
     title: string,
     onClick: () => void,
     bgClass: string = SECONDARY_ACTION,

@@ -7,7 +7,6 @@ import "./HomeXpBooster";
 import "./JingleJamBanner";
 import "./NavAccountMenu";
 import "./NavUtilityIcons";
-import "./NewsBox";
 import "./SteamWishlist";
 import "./StreamingNow";
 
@@ -103,12 +102,8 @@ export class PlayPage extends LitElement {
                Hidden unless /jinglejam.json says otherwise. -->
           <jj-banner class="block lg:col-span-full min-w-0"></jj-banner>
 
-          <!-- Left column: news banner + identity row, stacked tight. Centered so that
-               with no news the username bar sits mid-height beside Streaming Now. -->
+          <!-- Left column: identity row, centered beside Streaming Now. -->
           <div class="flex flex-col justify-center gap-2 min-w-0">
-            <!-- Off on compact screens (see styles.css), like Streaming Now. -->
-            <news-box class="compact:hidden"></news-box>
-
             <!-- Identity row: username over the currently selected cosmetic background. -->
             <div
               class="relative bg-surface border-y border-white/10 overflow-visible flex items-center sm:min-h-[60px] sm:compact:min-h-[45px] sm:z-20 sm:border-y-0 sm:rounded-xl"
@@ -141,7 +136,7 @@ export class PlayPage extends LitElement {
           ></streaming-now>
         </div>
 
-        <game-mode-selector></game-mode-selector>
+        <game-mode-selector simple></game-mode-selector>
         <!-- The XP booster's stand-in, under Join Lobby: shown only while an
              ad covers the corner the booster sits in. -->
         <home-xp-booster

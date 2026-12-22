@@ -242,7 +242,7 @@ export class GameConfigSettings extends LitElement {
   // usable so the settings can still be viewed.
   @property({ type: Boolean }) locked = false;
   @state() private mapSearchQuery = "";
-  @state() private advancedExpanded = false;
+  @property({ type: Boolean, attribute: "expanded" }) advancedExpanded = false;
 
   createRenderRoot() {
     return this;

@@ -65,6 +65,7 @@ import {
   deleteLobbyPreset,
   LobbyPreset,
   LobbyPresetConfig,
+  LobbyPresetSchema,
   saveLobbyPreset,
 } from "./LobbyPresets";
 import { JoinLobbyEvent } from "./Main";
@@ -224,6 +225,8 @@ export class HostLobbyModal extends BaseModal {
   // A scenario or map picked in the scenario browser, put on the lobby once
   // the server has made it (its first lobby info).
   private browserPick: BrowserPick | null = null;
+  // A preset the lobby was opened with, put on it at the same point.
+  private openingPreset: LobbyPreset | null = null;
   // The lobby's mode as the server has it: a host returning to a lobby
   // (?host) doesn't load it into the mode setting.
   @state() private lobbyGameMode: GameMode | undefined = undefined;
@@ -399,6 +402,12 @@ export class HostLobbyModal extends BaseModal {
       const pick = this.browserPick;
       this.browserPick = null;
       void this.applyBrowserPick(pick);
+    }
+    if (this.openingPreset !== null) {
+      const preset = this.openingPreset;
+      this.openingPreset = null;
+      this.selectedPresetName = preset.name;
+      void this.importPresetConfig(preset.config);
     }
   };
 
@@ -921,6 +930,7 @@ export class HostLobbyModal extends BaseModal {
                snapshot has its own, so the lobby's don't apply. -->
           <game-config-settings
             class="block"
+            expanded
             ?hidden=${this.shownScenario() !== null}
             .locked=${this.publiclyListed}
             .sectionGapClass=${"space-y-10"}
@@ -1189,6 +1199,7 @@ export class HostLobbyModal extends BaseModal {
     this.pendingPlayAttempt = false;
     this.currentClientID = "";
     this.browserPick = browserPickFrom(args);
+    this.openingPreset = LobbyPresetSchema.safeParse(args?.preset).data ?? null;
     this.startLobbyUpdates();
     void userAuth().then((auth) => {
       this.isStaff = auth !== false && canKickRole(auth.claims.role);
@@ -1329,6 +1340,7 @@ export class HostLobbyModal extends BaseModal {
     console.log("Closing host lobby modal");
     this.closeCount++;
     this.browserPick = null;
+    this.openingPreset = null;
     this.stopLobbyUpdates();
     if (this.leaveLobbyOnClose) {
       this.leaveLobby();

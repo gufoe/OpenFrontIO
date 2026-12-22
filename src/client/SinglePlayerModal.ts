@@ -623,6 +623,7 @@ export class SinglePlayerModal extends BaseModal {
           }
           <game-config-settings
             class="block"
+            expanded
             .sectionGapClass=${"space-y-6"}
             .settings=${{
               map: {
@@ -880,6 +881,16 @@ export class SinglePlayerModal extends BaseModal {
     // A nation count of 0 means "nations disabled"; wait for the real one.
     await this.loadNationCount();
     new UserSettings().setTutorialDismissed(false);
+    await this.startGame();
+  }
+
+  /** Starts a solo game on a preset's settings without opening the modal. */
+  public async startPreset(config: LobbyPresetConfig): Promise<void> {
+    if (this.starting) return;
+    // The modal never opens on this path, so onOpen's prewarm never runs.
+    void prewarmCosmetics();
+    this.resetOptions();
+    await this.importPresetConfig(config);
     await this.startGame();
   }
 
