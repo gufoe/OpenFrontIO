@@ -1,5 +1,6 @@
 {
-  "categories": ["europe", "new"],
+  "categories": ["featured", "europe", "new"],
+  "featured_rank": 1,
   "id": "Ventotene",
   "map": {
     "height": 1272,

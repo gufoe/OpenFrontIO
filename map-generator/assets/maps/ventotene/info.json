@@ -4,9 +4,11 @@
   "name": "Ventotene",
   "translation_key": "map.ventotene",
   "categories": [
+    "featured",
     "europe",
     "new"
   ],
+  "featured_rank": 1,
   "description": "Ventotene and Santo Stefano, two small volcanic islands in the Tyrrhenian Sea.",
   "location": {
     "lat": 40.7931,
