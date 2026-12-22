@@ -147,6 +147,7 @@ export enum GameMapType {
   ValdesPeninsula = "Valdes Peninsula", // map-generator/assets/maps/valdespeninsula/info.json
   VancouverIsland = "Vancouver Island", // map-generator/assets/maps/vancouverisland/info.json
   Venice = "Venice", // map-generator/assets/maps/venice/info.json
+  Ventotene = "Ventotene", // map-generator/assets/maps/ventotene/info.json
   Vietnam = "Vietnam", // map-generator/assets/maps/vietnam/info.json
   WarshipWarship = "Warship Warship", // map-generator/assets/maps/warshipwarship/info.json
   WhiteSea = "White Sea", // map-generator/assets/maps/whitesea/info.json
@@ -2882,6 +2883,15 @@ export const maps: readonly MapInfo[] = [
     author: "Tristar",
     descriptionKey: "map_description.venice",
     location: { lat: 45.4, lon: 12.3 },
+  },
+  {
+    id: "Ventotene",
+    type: GameMapType.Ventotene,
+    translationKey: "map.ventotene",
+    categories: ["europe", "new"],
+    defaultNationCount: 8,
+    descriptionKey: "map_description.ventotene",
+    location: { lat: 40.7931, lon: 13.4266 },
   },
   {
     id: "Vietnam",

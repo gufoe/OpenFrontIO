@@ -1,0 +1,63 @@
+{
+  "categories": ["europe", "new"],
+  "id": "Ventotene",
+  "map": {
+    "height": 1272,
+    "num_land_tiles": 425863,
+    "width": 2384
+  },
+  "map16x": {
+    "height": 318,
+    "num_land_tiles": 25759,
+    "width": 596
+  },
+  "map4x": {
+    "height": 636,
+    "num_land_tiles": 105256,
+    "width": 1192
+  },
+  "name": "Ventotene",
+  "nations": [
+    {
+      "coordinates": [1143, 500],
+      "flag": "it",
+      "name": "Porto Romano"
+    },
+    {
+      "coordinates": [1084, 239],
+      "flag": "it",
+      "name": "Villa Giulia"
+    },
+    {
+      "coordinates": [1050, 655],
+      "flag": "it",
+      "name": "Cala Nave"
+    },
+    {
+      "coordinates": [734, 628],
+      "flag": "it",
+      "name": "Cisterne Romane"
+    },
+    {
+      "coordinates": [650, 850],
+      "flag": "it",
+      "name": "Parata Grande"
+    },
+    {
+      "coordinates": [271, 1089],
+      "flag": "it",
+      "name": "Punta dell'Arco"
+    },
+    {
+      "coordinates": [2083, 861],
+      "flag": "it",
+      "name": "Carcere Borbonico"
+    },
+    {
+      "coordinates": [1977, 955],
+      "flag": "it",
+      "name": "Burrone"
+    }
+  ],
+  "translation_key": "map.ventotene"
+}

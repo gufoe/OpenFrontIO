@@ -1,0 +1,81 @@
+{
+  "$schema": "../../../info.schema.json",
+  "id": "Ventotene",
+  "name": "Ventotene",
+  "translation_key": "map.ventotene",
+  "categories": [
+    "europe",
+    "new"
+  ],
+  "description": "Ventotene and Santo Stefano, two small volcanic islands in the Tyrrhenian Sea.",
+  "location": {
+    "lat": 40.7931,
+    "lon": 13.4266
+  },
+  "nations": [
+    {
+      "coordinates": [
+        1143,
+        500
+      ],
+      "name": "Porto Romano",
+      "flag": "it"
+    },
+    {
+      "coordinates": [
+        1084,
+        239
+      ],
+      "name": "Villa Giulia",
+      "flag": "it"
+    },
+    {
+      "coordinates": [
+        1050,
+        655
+      ],
+      "name": "Cala Nave",
+      "flag": "it"
+    },
+    {
+      "coordinates": [
+        734,
+        628
+      ],
+      "name": "Cisterne Romane",
+      "flag": "it"
+    },
+    {
+      "coordinates": [
+        650,
+        850
+      ],
+      "name": "Parata Grande",
+      "flag": "it"
+    },
+    {
+      "coordinates": [
+        271,
+        1089
+      ],
+      "name": "Punta dell'Arco",
+      "flag": "it"
+    },
+    {
+      "coordinates": [
+        2083,
+        861
+      ],
+      "name": "Carcere Borbonico",
+      "flag": "it"
+    },
+    {
+      "coordinates": [
+        1977,
+        955
+      ],
+      "name": "Burrone",
+      "flag": "it"
+    }
+  ]
+}
