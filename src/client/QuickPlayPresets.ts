@@ -3,26 +3,38 @@ import {
   GameMapType,
   GameMode,
 } from "@openfront/engine-api/game/GameTypes";
-import { type LobbyPreset, saveLobbyPreset } from "./LobbyPresets";
+import {
+  type LobbyPreset,
+  type LobbyPresetConfig,
+  saveLobbyPreset,
+} from "./LobbyPresets";
 import type { UserSettings } from "./UserSettings";
+
+function houseRules(gameMap: GameMapType): LobbyPresetConfig {
+  return {
+    gameMap,
+    difficulty: Difficulty.Medium,
+    gameMode: GameMode.FFA,
+    teamCount: 2,
+    bots: 400,
+    nations: "default",
+    goldMultiplier: true,
+    goldMultiplierValue: 5,
+    startingGold: true,
+    startingGoldValue: 1,
+  };
+}
+
+/** What the homepage's Solo and Create Lobby screens open with. */
+export const DEFAULT_GAME_PRESET: LobbyPreset = {
+  name: "Ventotene",
+  config: houseRules(GameMapType.Ventotene),
+};
 
 /** The homepage's presets until the player has saved any of their own. */
 export const DEFAULT_QUICK_PLAY_PRESETS: readonly LobbyPreset[] = [
-  {
-    name: "World",
-    config: {
-      gameMap: GameMapType.World,
-      difficulty: Difficulty.Medium,
-      gameMode: GameMode.FFA,
-      teamCount: 2,
-      bots: 400,
-      nations: "default",
-      goldMultiplier: true,
-      goldMultiplierValue: 5,
-      startingGold: true,
-      startingGoldValue: 1,
-    },
-  },
+  DEFAULT_GAME_PRESET,
+  { name: "World", config: houseRules(GameMapType.World) },
 ];
 
 /**

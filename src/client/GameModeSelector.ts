@@ -32,7 +32,7 @@ import { all, on, whileConnected } from "./Lifecycle";
 import { LOBBY_PRESETS_KEY, type LobbyPreset } from "./LobbyPresets";
 import { PublicLobbySocket } from "./LobbySocket";
 import type { JoinLobbyEvent } from "./Main";
-import { quickPlayPresets } from "./QuickPlayPresets";
+import { DEFAULT_GAME_PRESET, quickPlayPresets } from "./QuickPlayPresets";
 import {
   PLAY_SCENARIO_EVENT,
   type PlayScenarioRequest,
@@ -976,7 +976,12 @@ export class GameModeSelector extends LitElement {
     window.showPage?.("page-detailed-view");
   };
 
-  private openSinglePlayerModal = () => this.openSinglePlayer();
+  private openSinglePlayerModal = () =>
+    this.openSinglePlayer(this.defaultGameArgs());
+
+  private defaultGameArgs(): Record<string, unknown> | undefined {
+    return this.simple ? { preset: DEFAULT_GAME_PRESET } : undefined;
+  }
 
   private openSinglePlayer(args?: Record<string, unknown>) {
     if (this.inLobby) return;
@@ -1007,7 +1012,7 @@ export class GameModeSelector extends LitElement {
     document.dispatchEvent(new CustomEvent("start-tutorial"));
   };
 
-  private openHostLobby = () => this.openHost();
+  private openHostLobby = () => this.openHost(this.defaultGameArgs());
 
   private openHost(args?: Record<string, unknown>) {
     if (this.inLobby) return;

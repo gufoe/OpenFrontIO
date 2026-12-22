@@ -43,13 +43,14 @@ import {
   saveLobbyPreset,
 } from "../../src/client/LobbyPresets";
 import {
+  DEFAULT_GAME_PRESET,
   DEFAULT_QUICK_PLAY_PRESETS,
   quickPlayPresets,
 } from "../../src/client/QuickPlayPresets";
 import { SinglePlayerModal } from "../../src/client/SinglePlayerModal";
 import { UserSettings } from "../../src/client/UserSettings";
 
-const [world] = DEFAULT_QUICK_PLAY_PRESETS;
+const world = DEFAULT_QUICK_PLAY_PRESETS.find((p) => p.name === "World")!;
 
 beforeEach(() => {
   (window as any).BOOTSTRAP_CONFIG = {
@@ -72,7 +73,10 @@ describe("quickPlayPresets", () => {
   it("saves the defaults when the player has no presets, so they can be edited", () => {
     const settings = new UserSettings();
     expect(quickPlayPresets(settings)).toEqual(DEFAULT_QUICK_PLAY_PRESETS);
-    expect(settings.getLobbyPresets().map((p) => p.name)).toEqual(["World"]);
+    expect(settings.getLobbyPresets().map((p) => p.name)).toEqual([
+      "Ventotene",
+      "World",
+    ]);
   });
 
   it("leaves the player's own presets alone", () => {
@@ -98,15 +102,15 @@ describe("the simple homepage", () => {
 
   it("follows presets saved and deleted elsewhere", async () => {
     const selector = await mount();
-    expect(names(selector)).toEqual(["World"]);
+    expect(names(selector)).toEqual(["Ventotene", "World"]);
 
-    saveLobbyPreset("Ventotene", world.config, new UserSettings());
+    saveLobbyPreset("Mine", world.config, new UserSettings());
     await selector.updateComplete;
-    expect(names(selector)).toEqual(["World", "Ventotene"]);
+    expect(names(selector)).toEqual(["Ventotene", "World", "Mine"]);
 
     deleteLobbyPreset("World", new UserSettings());
     await selector.updateComplete;
-    expect(names(selector)).toEqual(["Ventotene"]);
+    expect(names(selector)).toEqual(["Ventotene", "Mine"]);
   });
 
   it("starts a solo game or opens a lobby with the preset", async () => {
@@ -118,16 +122,53 @@ describe("the simple homepage", () => {
     const selector = await mount();
 
     selector
-      .querySelector<HTMLButtonElement>("[data-action='preset-solo']")!
+      .querySelector<HTMLButtonElement>(
+        "[data-preset='World'] [data-action='preset-solo']",
+      )!
       .click();
     selector
-      .querySelector<HTMLButtonElement>("[data-action='preset-lobby']")!
+      .querySelector<HTMLButtonElement>(
+        "[data-preset='World'] [data-action='preset-lobby']",
+      )!
       .click();
 
     expect(startPreset).toHaveBeenCalledWith(world.config);
     expect(open).toHaveBeenCalledWith({
       preset: expect.objectContaining({ name: "World", config: world.config }),
     });
+  });
+});
+
+describe("the default game", () => {
+  it("is what the plain Solo and Create Lobby buttons open with", async () => {
+    const solo = new SinglePlayerModal();
+    const host = new HostLobbyModal();
+    const openSolo = vi.spyOn(solo, "open").mockImplementation(() => {});
+    const openHost = vi.spyOn(host, "open").mockImplementation(() => {});
+    document.body.append(solo, host);
+    const selector = new GameModeSelector();
+    selector.simple = true;
+    document.body.appendChild(selector);
+    await selector.updateComplete;
+
+    for (const action of ["solo", "create-lobby"]) {
+      selector
+        .querySelector<HTMLButtonElement>(`[data-action='${action}']`)!
+        .click();
+    }
+
+    expect(openSolo).toHaveBeenCalledWith({ preset: DEFAULT_GAME_PRESET });
+    expect(openHost).toHaveBeenCalledWith({ preset: DEFAULT_GAME_PRESET });
+  });
+
+  it("fills in the Solo screen", async () => {
+    const modal = new SinglePlayerModal() as any;
+    modal.onOpen({ preset: DEFAULT_GAME_PRESET });
+    await vi.waitFor(() => expect(modal.nations).toBe(3));
+    expect(modal.selectedMap).toBe(GameMapType.Ventotene);
+    expect(modal.selectedDifficulty).toBe(Difficulty.Medium);
+    expect(modal.goldMultiplierValue).toBe(5);
+    expect(modal.startingGoldValue).toBe(1);
   });
 });
 

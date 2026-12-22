@@ -46,6 +46,7 @@ import {
   deleteLobbyPreset,
   LobbyPreset,
   LobbyPresetConfig,
+  LobbyPresetSchema,
   saveLobbyPreset,
 } from "./LobbyPresets";
 import { JoinLobbyEvent } from "./Main";
@@ -940,7 +941,13 @@ export class SinglePlayerModal extends BaseModal {
     this.sharedSaveId = typeof save === "string" ? savedGameIdFrom(save) : null;
     // Saves made since the list last loaded (a game played in between).
     void this.querySelector("saved-games-panel")?.refresh();
-    void this.loadNationCount();
+    const preset = LobbyPresetSchema.safeParse(args?.preset).data;
+    if (preset !== undefined) {
+      this.selectedPresetName = preset.name;
+      void this.importPresetConfig(preset.config);
+    } else {
+      void this.loadNationCount();
+    }
     // Opened from the scenario browser with its pick.
     const pick = browserPickFrom(args);
     if (pick !== null) this.applyBrowserPick(pick);
