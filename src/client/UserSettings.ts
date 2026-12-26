@@ -6,6 +6,7 @@ import {
   LobbyPreset,
   parseLobbyPresetsJson,
 } from "./LobbyPresets";
+import { isLocalPage } from "./LocalPage";
 import {
   GraphicsOverrides,
   GraphicsOverridesSchema,
@@ -1221,7 +1222,9 @@ export class UserSettings {
    * cannot drift apart the next time the default moves.
    */
   private defaultMasterVolume(): number {
-    if (isDesktopShell()) return AUDIO_DEFAULTS.master;
+    // Our public site starts audible too: friends come to play, and most never
+    // find the volume. A local page stays silent.
+    if (isDesktopShell() || !isLocalPage()) return AUDIO_DEFAULTS.master;
     const chosenBefore = AUDIO_VOLUME_KEYS.some(
       (key) => this.getCached(key) !== null,
     );

@@ -17,6 +17,7 @@ import { DoomsdayClockSpeed } from "@openfront/engine-lib/game/DoomsdayClock";
 import { canKickRole } from "@openfront/shared/ApiSchemas";
 import { GameEnv } from "@openfront/shared/configuration/Env";
 import { EventBus } from "@openfront/shared/EventBus";
+import { LOBBY_DEFAULTS } from "@openfront/shared/Room";
 import {
   ClientInfo,
   LOBBY_QUEUE_CUTOFF_MS,
@@ -55,6 +56,7 @@ import { inviteFriendsButton } from "./components/ui/InviteFriendsButton";
 import { modalHeader } from "./components/ui/ModalHeader";
 import { fetchCosmetics, InsufficientCurrency } from "./Cosmetics";
 import { gamePortal } from "./GamePortal";
+import { lastLobby, saveLastLobby } from "./LastLobby";
 import { whenModalLoaded } from "./LazyModals";
 import {
   SendSetLobbyMapEvent,
@@ -69,6 +71,7 @@ import {
   saveLobbyPreset,
 } from "./LobbyPresets";
 import { JoinLobbyEvent } from "./Main";
+import { RoomTakenError } from "./Room";
 import { type BrowserPick, browserPickFrom } from "./scenario/BrowserPick";
 import "./scenario/CustomMapList";
 import type { CustomMapPick } from "./scenario/CustomMapList";
@@ -131,9 +134,9 @@ export class HostLobbyModal extends BaseModal {
   @state() private spawnImmunity: boolean = false;
   @state() private spawnImmunityDurationMinutes: number | undefined = undefined;
   @state() private infiniteGold: boolean = false;
-  @state() private donateGold: boolean = false;
+  @state() private donateGold: boolean = LOBBY_DEFAULTS.donateGold;
   @state() private infiniteTroops: boolean = false;
-  @state() private donateTroops: boolean = false;
+  @state() private donateTroops: boolean = LOBBY_DEFAULTS.donateTroops;
   @state() private maxTimer: boolean = false;
   @state() private maxTimerValue: number | undefined = undefined;
   @state() private winThreshold: boolean = false;
@@ -144,10 +147,13 @@ export class HostLobbyModal extends BaseModal {
   @state() private instantBuild: boolean = false;
   @state() private randomSpawn: boolean = false;
   @state() private compactMap: boolean = false;
-  @state() private goldMultiplier: boolean = false;
-  @state() private goldMultiplierValue: number | undefined = undefined;
-  @state() private startingGold: boolean = false;
-  @state() private startingGoldValue: number | undefined = undefined;
+  @state() private goldMultiplier: boolean = true;
+  @state() private goldMultiplierValue: number | undefined =
+    LOBBY_DEFAULTS.goldMultiplier;
+  @state() private startingGold: boolean = true;
+  // In millions.
+  @state() private startingGoldValue: number | undefined =
+    LOBBY_DEFAULTS.startingGold / 1_000_000;
   @state() private customAlliances: boolean = false;
   @state() private customAllianceMinutes: number | undefined = undefined;
   @state() private doomsdayClock: boolean = false;
@@ -165,7 +171,9 @@ export class HostLobbyModal extends BaseModal {
   @state() private clients: ClientInfo[] = [];
   @state() private myFriends: ClientID[] = [];
   @state() private useRandomMap: boolean = false;
-  @state() private disabledUnits: UnitType[] = [];
+  @state() private disabledUnits: UnitType[] = [
+    ...LOBBY_DEFAULTS.disabledUnits,
+  ];
   @state() private hostCheatsEnabled: boolean = false;
   @state() private crowdControl: boolean = false;
   @state() private hostCheatInfiniteGold: boolean = false;
@@ -407,7 +415,23 @@ export class HostLobbyModal extends BaseModal {
       const preset = this.openingPreset;
       this.openingPreset = null;
       this.selectedPresetName = preset.name;
-      void this.importPresetConfig(preset.config);
+      // As the host left their last lobby, on the map they clicked.
+      const last = lastLobby();
+      void this.importPresetConfig(
+        last === null
+          ? preset.config
+          : {
+              ...last,
+              gameMap: preset.config.gameMap,
+              useRandomMap: preset.config.useRandomMap,
+              // A number of nations is one map's: another has its own.
+              nations:
+                last.gameMap === preset.config.gameMap ||
+                last.nations === "disabled"
+                  ? last.nations
+                  : preset.config.nations,
+            },
+      );
     }
   };
 
@@ -1267,9 +1291,18 @@ export class HostLobbyModal extends BaseModal {
           }),
         );
       })
-      .catch(() => {
+      .catch((error) => {
         // Clear clipboard so the host doesn't accidentally share a dead link
         void navigator.clipboard.writeText("").catch(() => {});
+        // Without a lobby this page can only wait for players who can't come.
+        console.error("Could not create the lobby", error);
+        showToast(
+          translateText(
+            error instanceof RoomTakenError ? "room.taken" : "room.failed",
+          ),
+          "red",
+        );
+        this.close();
       });
     // BaseModal.firstUpdated() owns modalEl.onClose so the o-modal close path
     // (backdrop / close button) runs confirmBeforeClose(). Don't override it
@@ -1370,9 +1403,9 @@ export class HostLobbyModal extends BaseModal {
     this.spawnImmunity = false;
     this.spawnImmunityDurationMinutes = undefined;
     this.infiniteGold = false;
-    this.donateGold = false;
+    this.donateGold = LOBBY_DEFAULTS.donateGold;
     this.infiniteTroops = false;
-    this.donateTroops = false;
+    this.donateTroops = LOBBY_DEFAULTS.donateTroops;
     this.maxTimer = false;
     this.maxTimerValue = undefined;
     this.winThreshold = false;
@@ -1386,7 +1419,7 @@ export class HostLobbyModal extends BaseModal {
     this.randomSpawn = false;
     this.compactMap = false;
     this.useRandomMap = false;
-    this.disabledUnits = [];
+    this.disabledUnits = [...LOBBY_DEFAULTS.disabledUnits];
     this.lobbyId = "";
     this.clients = [];
     this.myFriends = [];
@@ -1394,10 +1427,10 @@ export class HostLobbyModal extends BaseModal {
     this.pendingPlayAttempt = false;
     this.currentClientID = "";
     this.lobbyCreatorClientID = "";
-    this.goldMultiplier = false;
-    this.goldMultiplierValue = undefined;
-    this.startingGold = false;
-    this.startingGoldValue = undefined;
+    this.goldMultiplier = true;
+    this.goldMultiplierValue = LOBBY_DEFAULTS.goldMultiplier;
+    this.startingGold = true;
+    this.startingGoldValue = LOBBY_DEFAULTS.startingGold / 1_000_000;
     this.customAlliances = false;
     this.customAllianceMinutes = undefined;
     this.doomsdayClock = false;
@@ -2179,13 +2212,6 @@ export class HostLobbyModal extends BaseModal {
     this.gameMode = value;
     this.lobbyGameMode = value;
     this.gameModeLoadedFor = this.lobbyId || null;
-    if (this.gameMode === GameMode.Team) {
-      this.donateGold = true;
-      this.donateTroops = true;
-    } else {
-      this.donateGold = false;
-      this.donateTroops = false;
-    }
     void this.putGameConfig();
   }
 
@@ -2324,16 +2350,17 @@ export class HostLobbyModal extends BaseModal {
     this.lobbyGameMode = config.gameMode;
     this.teamCount = config.teamCount;
     this.bots = config.bots;
-    const isTeam = config.gameMode === GameMode.Team;
     this.infiniteGold = config.infiniteGold ?? false;
-    this.donateGold = config.donateGold ?? isTeam;
+    this.donateGold = config.donateGold ?? LOBBY_DEFAULTS.donateGold;
     this.infiniteTroops = config.infiniteTroops ?? false;
-    this.donateTroops = config.donateTroops ?? isTeam;
+    this.donateTroops = config.donateTroops ?? LOBBY_DEFAULTS.donateTroops;
     this.instantBuild = config.instantBuild ?? false;
     this.randomSpawn = config.randomSpawn ?? false;
     this.maxTimer = config.maxTimer ?? false;
     this.maxTimerValue = config.maxTimerValue;
-    this.disabledUnits = config.disabledUnits ? [...config.disabledUnits] : [];
+    this.disabledUnits = [
+      ...(config.disabledUnits ?? LOBBY_DEFAULTS.disabledUnits),
+    ];
     this.goldMultiplier = config.goldMultiplier ?? false;
     this.goldMultiplierValue = config.goldMultiplierValue;
     this.startingGold = config.startingGold ?? false;
@@ -2466,6 +2493,8 @@ export class HostLobbyModal extends BaseModal {
   // map, unless another map was chosen since. Otherwise a custom map on the
   // lobby keeps it, as a stock map would replace it.
   private async putGameConfig(stockPick?: number) {
+    // Not before the lobby has its opening settings: these are not the host's.
+    if (this.openingPreset === null) saveLastLobby(this.exportPresetConfig());
     const spawnImmunityTicks = this.spawnImmunityDurationMinutes
       ? this.spawnImmunityDurationMinutes * 60 * 10
       : 0;

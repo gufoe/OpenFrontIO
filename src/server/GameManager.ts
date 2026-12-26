@@ -17,6 +17,7 @@ import { Client } from "./Client";
 import { GamePhase, GameServer, JoinResult } from "./GameServer";
 import { Gatekeeper, noopGatekeeper } from "./Gatekeeper";
 import { ClientAuth, clientAuth } from "./JoinVerify";
+import { roomGame } from "./Room";
 
 export interface ClientSegmentCount {
   platform: Client["platform"];
@@ -37,6 +38,11 @@ export class GameManager {
 
   public game(id: GameID): GameServer | null {
     return this.games.get(id) ?? null;
+  }
+
+  /** The game holding this deployment's one room, or null when it is free. */
+  public room(): GameServer | null {
+    return roomGame(this.games.values());
   }
 
   public publicLobbies(): GameServer[] {

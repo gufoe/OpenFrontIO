@@ -1,3 +1,4 @@
+import { PlayerType } from "@openfront/engine-api/game/GameTypes";
 import type { EventBus } from "@openfront/shared/EventBus";
 import { customElement } from "lit/decorators.js";
 import {
@@ -13,6 +14,9 @@ import {
   columnValues,
   recordGoldRates,
 } from "./lib/StatsColumns";
+
+// With more people than this it is a public crowd, not friends playing together.
+const MAX_FRIENDS = 8;
 
 @customElement("player-stats")
 export class PlayerStats extends StatsTable {
@@ -43,30 +47,44 @@ export class PlayerStats extends StatsTable {
       (column) => column.id === "troops" || column.id === "maxtroops",
     );
 
-    return game
-      .playerViews()
-      .filter((player) => player.isAlive())
-      .map((player) => {
-        const values = columnValues(player, game, columns);
-        return {
-          key: player.id(),
-          name: player.name(),
-          clanTag: player.clanTag(),
-          color: player.territoryColor().toRgbString(),
-          values,
-          emphasized:
-            myPlayer !== null &&
-            (player === myPlayer || player.isOnSameTeam(myPlayer)),
-          pinned: player === myPlayer,
-          marks: this.marks(player, myPlayer, attackers),
-          troopFill: gauge ? this.troopFill(player, game, values) : undefined,
-          onClick: () => {
-            if (this.eventBus !== null) {
-              this.eventBus.emit(new GoToPlayerEvent(player));
-            }
-          },
-        };
-      });
+    const alive = game.playerViews().filter((player) => player.isAlive());
+    const friends = this.friends(alive, myPlayer);
+
+    return alive.map((player) => {
+      const values = columnValues(player, game, columns);
+      return {
+        key: player.id(),
+        name: player.name(),
+        clanTag: player.clanTag(),
+        color: player.territoryColor().toRgbString(),
+        values,
+        emphasized:
+          myPlayer !== null &&
+          (player === myPlayer || player.isOnSameTeam(myPlayer)),
+        pinned: player === myPlayer,
+        friend: friends.has(player),
+        marks: this.marks(player, myPlayer, attackers),
+        troopFill: gauge ? this.troopFill(player, game, values) : undefined,
+        onClick: () => {
+          if (this.eventBus !== null) {
+            this.eventBus.emit(new GoToPlayerEvent(player));
+          }
+        },
+      };
+    });
+  }
+
+  /** The people in your game, you too: empty when you are the only one. */
+  private friends(
+    players: readonly PlayerView[],
+    me: PlayerView | null,
+  ): ReadonlySet<PlayerView> {
+    if (me === null) return new Set();
+    const people = players.filter(
+      (player) => player !== me && player.type() === PlayerType.Human,
+    );
+    if (people.length === 0 || people.length > MAX_FRIENDS) return new Set();
+    return new Set([me, ...people]);
   }
 
   // How full the player's troops are. The troop columns already read one or

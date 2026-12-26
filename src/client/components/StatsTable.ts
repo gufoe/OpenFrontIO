@@ -39,6 +39,8 @@ export interface StatsRow {
   values: ReadonlyMap<ColumnId, number>;
   emphasized?: boolean;
   pinned?: boolean;
+  /** You or someone you are playing with: shown above the list, not in it. */
+  friend?: boolean;
   /** At most two, most urgent first. */
   marks?: readonly RowMark[];
   /** How full the player's troops are, 0 to 1: draws the troop gauge. */
@@ -128,7 +130,7 @@ export const TABLE_NAME: Record<StatsTableKind, string> = {
   team: "leaderboard.teams_table",
 };
 
-type RowState = "me" | "mate" | "other";
+type RowState = "me" | "friend" | "mate" | "other";
 type GaugeLevel = "ok" | "high" | "full";
 // The troop gauge warns from these shares of a player's max troops.
 const GAUGE_HIGH = 0.8;
@@ -214,9 +216,15 @@ const ROW = "h-6 md:h-7 pb-px not-last:border-b not-last:border-white/5";
 // blurred like the map below full opacity, so no text shows through yours.
 const ROW_STATE: Record<RowState, string> = {
   me: "bg-hud-held bg-linear-to-r from-malibu-blue/25 to-malibu-blue/25 hud-backdrop font-bold text-white",
+  friend: "bg-amber-400/20 font-bold text-amber-200",
   mate: "font-bold text-white",
   other: "",
 };
+// The rows of the people you play with, above the list whatever their rank.
+const FRIENDS =
+  "stats-table-friends stats-rows grid col-span-full border-b border-white/30";
+// Those rows are outside the list, so none is held at its edge.
+const NOT_HELD: HeldBlock = { from: 0, to: 0, edge: null, apart: false };
 // A row that climbs is drawn over the rows it passes while it glides, but
 // under your row and the rows held with it (HOLD), which keep their z.
 const CLIMBING = "data-climbing:z-1 data-climbing:bg-hud-panel";
@@ -225,6 +233,7 @@ const HELD_CLIMBING = "data-climbing:bg-hud-panel";
 // would stay lit.
 const ROW_HOVER: Record<RowState, string> = {
   me: "pointer-fine:hover:from-malibu-blue/35 pointer-fine:hover:to-malibu-blue/35",
+  friend: "pointer-fine:hover:bg-amber-400/30",
   mate: "pointer-fine:hover:bg-white/6",
   other: "pointer-fine:hover:bg-white/6",
 };
@@ -431,6 +440,7 @@ export abstract class StatsTable extends LitElement {
 
   private readonly userSettings = new UserSettings();
   private rows: PlacedRow[] = [];
+  private friendRows: readonly PlacedRow[] = [];
   // When a mouse on the list last moved there: until it has been still for
   // HOLD_STILL_MS, refreshes keep the rows where they are drawn.
   private pointerMovedAt: number | null = null;
@@ -838,7 +848,10 @@ export abstract class StatsTable extends LitElement {
               ((a.values.get(sortKey) ?? 0) - (b.values.get(sortKey) ?? 0)),
           );
     const placed = sorted.map((row, index) => ({ row, position: index + 1 }));
-    this.rows = holdOrder ? this.inDrawnOrder(placed) : placed;
+    // The people you play with are drawn above the list instead of in it.
+    this.friendRows = placed.filter(({ row }) => row.friend);
+    const listed = placed.filter(({ row }) => !row.friend);
+    this.rows = holdOrder ? this.inDrawnOrder(listed) : listed;
     this.measureNames(rows);
     // Asked once: the glides, the trend marks and the folds compare this list
     // with the last refresh's, unless it does not follow on from it.
@@ -1244,6 +1257,23 @@ export abstract class StatsTable extends LitElement {
     ></span>`;
   }
 
+  private renderFriends(game: GameView, columns: readonly ColumnDef[]) {
+    if (this.friendRows.length === 0) return nothing;
+    return html`<div
+      class=${FRIENDS}
+      style="grid-template-columns: subgrid; grid-column: 1 / -1;"
+      role="rowgroup"
+      aria-label=${translateText("leaderboard.friends")}
+    >
+      ${repeat(
+        this.friendRows,
+        ({ row }) => row.key,
+        (placed) =>
+          this.renderRow(game, columns, placed, -1, NOT_HELD, undefined),
+      )}
+    </div>`;
+  }
+
   private renderRow(
     game: GameView,
     columns: readonly ColumnDef[],
@@ -1254,9 +1284,11 @@ export abstract class StatsTable extends LitElement {
   ) {
     const state: RowState = row.pinned
       ? "me"
-      : row.emphasized
-        ? "mate"
-        : "other";
+      : row.friend
+        ? "friend"
+        : row.emphasized
+          ? "mate"
+          : "other";
     const gaugeColumn: ColumnId = columns.some(
       (column) => column.id === "troops",
     )
@@ -1298,6 +1330,7 @@ export abstract class StatsTable extends LitElement {
         translate="no"
         data-key=${row.key}
         ?data-me=${state === "me"}
+        ?data-friend=${state === "friend"}
         ?data-mate=${state === "mate"}
         ?data-near=${near}
         ?data-gap=${gap !== null}
@@ -1404,7 +1437,7 @@ export abstract class StatsTable extends LitElement {
             style="grid-template-columns: ${gridTemplate};"
             role="table"
             aria-label=${translateText(TABLE_NAME[this.tableKind])}
-            aria-rowcount=${this.rows.length + 1}
+            aria-rowcount=${this.rows.length + this.friendRows.length + 1}
           >
             <div
               class="stats-table-header grid col-span-full ${HEADER}"
@@ -1437,6 +1470,8 @@ export abstract class StatsTable extends LitElement {
                   </div>`,
               )}
             </div>
+
+            ${this.renderFriends(game, columns)}
 
             <div
               class="stats-table-scroll stats-rows grid col-span-full overflow-y-scroll overflow-x-hidden [overflow-anchor:none] ${SCROLLBAR} ${this.short ? "[--stats-max-rows:5]" : ""} ${chosenRows === null ? "" : CHOSEN_ROWS_ROOM}"

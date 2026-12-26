@@ -1,3 +1,4 @@
+import { PlayerType } from "@openfront/engine-api/game/GameTypes";
 import { colord } from "colord";
 import { ColumnPicker } from "../../src/client/hud/layers/ColumnPicker";
 import { PlayerStats } from "../../src/client/hud/layers/PlayerStats";
@@ -15,10 +16,13 @@ function clearSettings() {
   ).cache.clear();
 }
 
+const humans = new Set<string>();
+
 function player(id: string, tiles: number): PlayerView {
   return {
     id: () => id,
     smallID: () => 0,
+    type: () => (humans.has(id) ? PlayerType.Human : PlayerType.Bot),
     name: () => id,
     displayName: () => id,
     clanTag: () => null,
@@ -219,6 +223,47 @@ describe("Leaderboard rows and neighbours", () => {
     const table = await mountTable(200);
     await table.updateComplete;
     expect(ranksOf(table, "data-near")).toEqual(["199", "201"]);
+  });
+});
+
+describe("The people you play with", () => {
+  beforeEach(clearSettings);
+
+  afterEach(() => {
+    humans.clear();
+    document.body.innerHTML = "";
+  });
+
+  const shownAbove = (table: PlayerStats) =>
+    [...table.querySelectorAll(".stats-table-friends .stats-table-row")].map(
+      (row) => row.getAttribute("data-key"),
+    );
+
+  it("stay above the list with their rank, however low they are", async () => {
+    humans.add("me").add("p2").add("p250");
+    const table = await mountTable(100);
+    expect(shownAbove(table)).toEqual(["p2", "me", "p250"]);
+    // You keep your own colour, and are not in the list too.
+    expect(ranksOf(table, "data-me")).toEqual(["100"]);
+    const above = table.querySelector(".stats-table-friends")!;
+    expect(
+      above.querySelector('[data-key="p250"] [data-column="rank"]')
+        ?.textContent,
+    ).toContain("250");
+    // Once only: not in the list too.
+    expect(scroller(table).querySelector('[data-key="p2"]')).toBeNull();
+    expect(table.querySelectorAll('[data-key="p2"]')).toHaveLength(1);
+    expect(
+      scroller(table).querySelector('[data-key="p3"] [data-column="rank"]')
+        ?.textContent,
+    ).toContain("3");
+  });
+
+  it("take no room when you play alone or in a crowd", async () => {
+    humans.add("me");
+    expect(shownAbove(await mountTable(100))).toEqual([]);
+    for (let i = 1; i <= 9; i++) humans.add(`p${i}`);
+    expect(shownAbove(await mountTable(100))).toEqual([]);
   });
 });
 

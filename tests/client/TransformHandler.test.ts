@@ -71,6 +71,26 @@ describe("TransformHandler", () => {
     expect(handler.hasChanged()).toBe(false);
   });
 
+  it("glides across the largest map in under a second, every time", () => {
+    vi.useFakeTimers();
+    try {
+      const { handler, eventBus } = makeHandler();
+      const x = () => handler.screenCenter().screenX;
+      for (const target of [4000, 0]) {
+        const from = x();
+        eventBus.emit(new GoToPositionEvent(target, 200));
+        vi.advanceTimersByTime(GOTO_INTERVAL_MS);
+        // On its way, not there in one step, even after a long pause.
+        expect(Math.abs(x() - from)).toBeLessThan(Math.abs(target - from) / 2);
+        vi.advanceTimersByTime(900);
+        expect(Math.abs(x() - target)).toBeLessThan(3);
+        vi.advanceTimersByTime(60_000);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("treats a goTo tick after the target was cleared as a programming error", () => {
     const { handler } = makeHandler();
     handler.override(); // clears any target

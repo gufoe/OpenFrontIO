@@ -1,5 +1,6 @@
 import { GameMapType, GameType } from "@openfront/engine-api/game/GameTypes";
 import { UserMeResponse } from "@openfront/shared/ApiSchemas";
+import { Room } from "@openfront/shared/Room";
 import { PublicGameInfo, PublicGames } from "@openfront/shared/WireSchemas";
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -33,6 +34,7 @@ import { LOBBY_PRESETS_KEY, type LobbyPreset } from "./LobbyPresets";
 import { PublicLobbySocket } from "./LobbySocket";
 import type { JoinLobbyEvent } from "./Main";
 import { DEFAULT_GAME_PRESET, quickPlayPresets } from "./QuickPlayPresets";
+import { fetchRoom } from "./Room";
 import {
   PLAY_SCENARIO_EVENT,
   type PlayScenarioRequest,
@@ -71,6 +73,9 @@ const PRIMARY_ACTION =
   "bg-malibu-blue hover:bg-aquarius active:bg-malibu-blue/80 text-white hover:scale-y-105 hover:scale-x-[1.01]";
 const SECONDARY_ACTION =
   "bg-surface hover:brightness-[1.08] active:brightness-[0.95] text-white hover:scale-105 hover:shadow-[var(--shadow-action-card-hover)]";
+// Between two requests for the room, and after one that failed.
+const ROOM_PAUSE_MS = 200;
+const ROOM_RETRY_MS = 2000;
 const DISABLED = "opacity-50 cursor-not-allowed pointer-events-none";
 /** Tutorial card: the panel's gold, dark text for contrast. */
 const TUTORIAL_ACTION =
@@ -308,8 +313,11 @@ export function shouldBlockJoin(
 
 @customElement("game-mode-selector")
 export class GameModeSelector extends LitElement {
-  /** Saved presets and the private game buttons, without the public lobbies. */
+  /** The one room, saved presets and Solo, without the public lobbies. */
   @property({ type: Boolean }) simple = false;
+  // The one multiplayer room, on the simple homepage. Null until the server
+  // has answered; a missed answer keeps the last one.
+  @state() private room: Room | null = null;
   private userSettings = new UserSettings();
   @state() private lobbies: PublicGames | null = null;
   @state() private inputValid: boolean = true;
@@ -409,6 +417,13 @@ export class GameModeSelector extends LitElement {
 
   constructor() {
     super();
+    whileConnected(this, () => {
+      let stopped = false;
+      void this.watchRoom(() => stopped);
+      return () => {
+        stopped = true;
+      };
+    });
     whileConnected(this, () =>
       all(
         on(window, "username-validity-change", this.handleValidityChange),
@@ -427,6 +442,21 @@ export class GameModeSelector extends LitElement {
         ),
       ),
     );
+  }
+
+  // Follows the room for as long as the homepage shows: the server holds each
+  // request until something changes.
+  private async watchRoom(stopped: () => boolean) {
+    while (!stopped()) {
+      // Not while in a lobby or a game: the homepage isn't showing.
+      const watching = this.simple && !this.inLobby && this.feedWanted;
+      const room = watching ? await fetchRoom(this.room) : null;
+      if (stopped()) return;
+      if (room !== null) this.room = room;
+      // Also paces a server that answers at once with nothing new.
+      const pause = watching && room === null ? ROOM_RETRY_MS : ROOM_PAUSE_MS;
+      await new Promise((resolve) => window.setTimeout(resolve, pause));
+    }
   }
 
   connectedCallback() {
@@ -679,32 +709,103 @@ export class GameModeSelector extends LitElement {
     this.requestUpdate();
   }
 
+  // The simple homepage's room lives on the server that served the page, so it
+  // needs no server list: this deployment has no list API at all.
+  private outageBlocks(): boolean {
+    return this.backendOutage && !this.simple;
+  }
+
+  /** Whether a lobby can be opened: only one room exists at a time. */
+  private roomIsFree(): boolean {
+    return this.room === null || this.room.state === "free";
+  }
+
+  private renderRoom() {
+    const room = this.room;
+    if (room === null || room.state === "free") return nothing;
+    const joinable = room.state === "lobby";
+    const details = [
+      ...(room.map ? [getMapName(room.map)] : []),
+      translateText("room.players", { count: room.players }),
+    ].join(" · ");
+    const title = !joinable
+      ? translateText("room.playing")
+      : room.host
+        ? translateText("room.open_by", { host: room.host })
+        : translateText("room.open");
+    return html`
+      <section
+        data-room=${room.state}
+        role="status"
+        class="flex flex-col sm:flex-row sm:items-center gap-4 rounded-2xl border bg-surface p-4 sm:p-6 ${
+          joinable ? "border-malibu-blue" : "border-white/10"
+        }"
+      >
+        <div class="flex-1 min-w-0">
+          <h2 class="truncate text-xl font-bold text-white">${title}</h2>
+          <p class="text-sm text-white/60">${details}</p>
+          ${
+            joinable
+              ? nothing
+              : html`<p class="mt-1 text-sm text-white/60">
+                  ${translateText("room.wait")}
+                </p>`
+          }
+        </div>
+        ${
+          joinable
+            ? html`<div class="h-14 sm:w-96 shrink-0">
+                ${this.renderSmallActionCard(
+                  "join-room",
+                  translateText("room.join"),
+                  () => this.joinRoom(room.gameID),
+                  PRIMARY_ACTION,
+                  undefined,
+                  true,
+                )}
+              </div>`
+            : nothing
+        }
+      </section>
+    `;
+  }
+
+  private joinRoom(lobbyId: string) {
+    if (this.inLobby) return;
+    if (this.blockedFromApiAction()) return;
+    if (!this.validateUsername()) return;
+    whenModalLoaded("join-lobby-modal", () => {
+      if (this.inLobby) return;
+      (document.querySelector("join-lobby-modal") as JoinLobbyModal)?.open({
+        lobbyId,
+      });
+    });
+  }
+
   private renderSimple() {
+    const free = this.roomIsFree();
     return html`
       <div class="flex flex-col gap-4 w-full px-4 pb-4 sm:px-0 sm:pb-0">
+        ${this.renderRoom()}
         ${quickPlayPresets(this.userSettings).map((p) => this.renderPreset(p))}
-        <div class="grid grid-cols-3 gap-4 h-14">
+        <div class="grid ${free ? "grid-cols-2" : "grid-cols-1"} gap-4 h-14">
           ${this.renderSmallActionCard(
             "solo",
             translateText("main.solo"),
             this.openSinglePlayerModal,
           )}
-          ${this.renderSmallActionCard(
-            "create-lobby",
-            translateText("main.create"),
-            this.openHostLobby,
-            SECONDARY_ACTION,
-            undefined,
-            true,
-          )}
-          ${this.renderSmallActionCard(
-            "join-lobby",
-            translateText("main.join"),
-            this.openJoinLobby,
-            SECONDARY_ACTION,
-            this.hostedLobbyCount(),
-            true,
-          )}
+          ${
+            free
+              ? this.renderSmallActionCard(
+                  "create-lobby",
+                  translateText("main.create"),
+                  this.openHostLobby,
+                  SECONDARY_ACTION,
+                  undefined,
+                  true,
+                )
+              : nothing
+          }
         </div>
         <p class="text-center text-sm text-white/50">
           ${translateText("quick_play.hint")}
@@ -714,6 +815,7 @@ export class GameModeSelector extends LitElement {
   }
 
   private renderPreset(preset: LobbyPreset) {
+    const free = this.roomIsFree();
     return html`
       <section
         data-preset=${preset.name}
@@ -723,21 +825,29 @@ export class GameModeSelector extends LitElement {
           <h2 class="truncate text-xl font-bold text-white">${preset.name}</h2>
           <p class="text-sm text-white/60">${this.presetSummary(preset)}</p>
         </div>
-        <div class="grid grid-cols-2 gap-4 h-14 sm:w-96 shrink-0">
+        <div
+          class="grid ${
+            free ? "grid-cols-2" : "grid-cols-1"
+          } gap-4 h-14 sm:w-96 shrink-0"
+        >
           ${this.renderSmallActionCard(
             "preset-solo",
             translateText("quick_play.solo"),
             () => this.startPresetSolo(preset),
             PRIMARY_ACTION,
           )}
-          ${this.renderSmallActionCard(
-            "preset-lobby",
-            translateText("quick_play.lobby"),
-            () => this.openHost({ preset }),
-            PRIMARY_ACTION,
-            undefined,
-            true,
-          )}
+          ${
+            free
+              ? this.renderSmallActionCard(
+                  "preset-lobby",
+                  translateText("quick_play.lobby"),
+                  () => this.openHost({ preset }),
+                  PRIMARY_ACTION,
+                  undefined,
+                  true,
+                )
+              : nothing
+          }
         </div>
       </section>
     `;
@@ -936,11 +1046,11 @@ export class GameModeSelector extends LitElement {
       !shouldBlockMultiplayerAction(
         this.desktopUpdateState,
         this.desktopSessionState,
-        this.backendOutage,
+        this.outageBlocks(),
       )
     )
       return false;
-    reportMultiplayerRefusal(this.backendOutage);
+    reportMultiplayerRefusal(this.outageBlocks());
     return true;
   }
 
@@ -1126,7 +1236,8 @@ export class GameModeSelector extends LitElement {
       | "ranked"
       | "join-lobby"
       | "preset-solo"
-      | "preset-lobby",
+      | "preset-lobby"
+      | "join-room",
     title: string,
     onClick: () => void,
     bgClass: string = SECONDARY_ACTION,
@@ -1142,7 +1253,7 @@ export class GameModeSelector extends LitElement {
       shouldBlockMultiplayerAction(
         this.desktopUpdateState,
         this.desktopSessionState,
-        this.backendOutage,
+        this.outageBlocks(),
       );
     const disabled = !this.inputValid || this.inLobby;
     return html`

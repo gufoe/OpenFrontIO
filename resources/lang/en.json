@@ -2111,6 +2111,7 @@
     "desc_trainTradeGoldPerMin": "Gold per minute from trains, averaged over 2 minutes",
     "factories": "Factories",
     "fewer_rows": "Fewer rows",
+    "friends": "People playing with you",
     "gold": "Gold",
     "goldIncomePerMin": "Gold Income/min",
     "group_diplomacy": "Diplomacy",
@@ -3277,6 +3278,16 @@
   "rewards_modal": {
     "claimed": "{count, plural, one {Reward claimed!} other {# rewards claimed!}}",
     "title": "Rewards"
+  },
+  "room": {
+    "failed": "The lobby could not be opened. Try again.",
+    "join": "Join",
+    "open": "A lobby is open",
+    "open_by": "{host} opened a lobby",
+    "players": "{count, plural, one {# player} other {# players}}",
+    "playing": "Game in progress",
+    "taken": "Someone else just opened a lobby: join it from the homepage.",
+    "wait": "Wait for it to end to join the next one."
   },
   "saved_games": {
     "code_placeholder": "Paste a shared game link or code",

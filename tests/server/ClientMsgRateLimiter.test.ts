@@ -1,10 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { ClientMsgRateLimiter } from "../../src/server/ClientMsgRateLimiter";
+import {
+  ClientMsgRateLimiter,
+  noRateLimit,
+} from "../../src/server/ClientMsgRateLimiter";
 
 const CLIENT_A = "clientA" as any;
 const CLIENT_B = "clientB" as any;
 
 const SMALL = 100;
+
+describe("noRateLimit", () => {
+  it("lets any number and size of messages through", () => {
+    for (let i = 0; i < 1000; i++) {
+      expect(noRateLimit.check(CLIENT_A, "intent", 1_000_000)).toBe("ok");
+      expect(noRateLimit.check(CLIENT_A, "rejoin", SMALL)).toBe("ok");
+    }
+  });
+});
 
 describe("ClientMsgRateLimiter", () => {
   describe("intent messages", () => {

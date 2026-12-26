@@ -14,59 +14,59 @@
     }
   ],
   "map": {
-    "height": 1272,
-    "num_land_tiles": 425863,
-    "width": 2384
+    "height": 2056,
+    "num_land_tiles": 1406550,
+    "width": 4076
   },
   "map16x": {
-    "height": 318,
-    "num_land_tiles": 25759,
-    "width": 596
+    "height": 514,
+    "num_land_tiles": 86327,
+    "width": 1019
   },
   "map4x": {
-    "height": 636,
-    "num_land_tiles": 105256,
-    "width": 1192
+    "height": 1028,
+    "num_land_tiles": 349516,
+    "width": 2038
   },
   "name": "Ventotene",
   "nations": [
     {
-      "coordinates": [1143, 500],
+      "coordinates": [1951, 782],
       "flag": "it",
       "name": "Porto Romano"
     },
     {
-      "coordinates": [1084, 239],
+      "coordinates": [1844, 308],
       "flag": "it",
       "name": "Villa Giulia"
     },
     {
-      "coordinates": [1050, 655],
+      "coordinates": [1783, 1065],
       "flag": "it",
       "name": "Cala Nave"
     },
     {
-      "coordinates": [734, 628],
+      "coordinates": [1208, 1014],
       "flag": "it",
       "name": "Cisterne Romane"
     },
     {
-      "coordinates": [650, 850],
+      "coordinates": [1055, 1418],
       "flag": "it",
       "name": "Parata Grande"
     },
     {
-      "coordinates": [271, 1089],
+      "coordinates": [365, 1852],
       "flag": "it",
       "name": "Punta dell'Arco"
     },
     {
-      "coordinates": [2083, 861],
+      "coordinates": [3660, 1438],
       "flag": "it",
       "name": "Carcere Borbonico"
     },
     {
-      "coordinates": [1977, 955],
+      "coordinates": [3468, 1610],
       "flag": "it",
       "name": "Burrone"
     }

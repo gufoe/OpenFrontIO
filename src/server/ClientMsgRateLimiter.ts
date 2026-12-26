@@ -76,3 +76,11 @@ export class ClientMsgRateLimiter {
     return bucket;
   }
 }
+
+/**
+ * Our own server runs as Dev, for friends only: nobody's actions are counted,
+ * dropped or a reason to be kicked, however fast they come.
+ */
+export const noRateLimit: Pick<ClientMsgRateLimiter, "check"> = {
+  check: () => "ok",
+};

@@ -75,6 +75,7 @@ import {
   wouldNewcomerOverflow,
 } from "./ClanOverflow";
 import { Client } from "./Client";
+import { noRateLimit } from "./ClientMsgRateLimiter";
 import { applyGameConfigPatch, hostCheatsEnabled } from "./ConfigPatch";
 import { LiveStatsVote, voteKey, WinnerVote } from "./Consensus";
 import { fetchCustomTribes } from "./CustomTribes";
@@ -410,7 +411,7 @@ export class GameServer {
         onClose: (client) => this.handleClientDisconnect(client),
         kick: (clientID, reasonKey) => this.kickClient(clientID, reasonKey),
       },
-      undefined,
+      this.deps.env() === GameEnv.Dev ? noRateLimit : undefined,
       this.gatekeeper,
     );
     if (opts.startsAt !== undefined && this.isPublic()) {
@@ -2326,6 +2327,24 @@ export class GameServer {
 
   hasEnded(): boolean {
     return this.ended;
+  }
+
+  // Whether anyone is still here: connected and heard from lately. A dropped
+  // connection can look open until pruneStaleClients() gives up on it.
+  hasLiveClient(maxSilenceMs: number): boolean {
+    const now = Date.now();
+    return this.clients.active().some((c) => now - c.lastPing < maxSilenceMs);
+  }
+
+  // When the game started, or null while it is a lobby or still loading.
+  startedAt(): number | null {
+    return this._startTime;
+  }
+
+  // Whether the players have agreed on a winner. The game keeps running for
+  // whoever stays.
+  isDecided(): boolean {
+    return this.winnerVote.winner() !== null;
   }
 
   isPaused(): boolean {

@@ -27,8 +27,9 @@ export class GoToUnitEvent implements GameEvent {
 }
 
 export const GOTO_INTERVAL_MS = 16;
-export const CAMERA_MAX_SPEED = 15;
-export const CAMERA_SMOOTHING = 0.03;
+// Share of the way still to go after a second: any distance, even across the
+// largest map, takes well under one.
+export const CAMERA_SMOOTHING = 0.0001;
 
 export class TransformHandler {
   public scale: number = 1.8;
@@ -277,14 +278,8 @@ export class TransformHandler {
 
     const r = 1 - Math.pow(CAMERA_SMOOTHING, dt / 1000);
 
-    this.offsetX += Math.max(
-      Math.min((this.target.x - screenX) * r, CAMERA_MAX_SPEED),
-      -CAMERA_MAX_SPEED,
-    );
-    this.offsetY += Math.max(
-      Math.min((this.target.y - screenY) * r, CAMERA_MAX_SPEED),
-      -CAMERA_MAX_SPEED,
-    );
+    this.offsetX += (this.target.x - screenX) * r;
+    this.offsetY += (this.target.y - screenY) * r;
 
     if (this.targetScale !== null) {
       const oldScale = this.scale;
@@ -387,6 +382,8 @@ export class TransformHandler {
     }
     this.target = null;
     this.targetScale = null;
+    // The next move starts its own clock, or it would jump there in one step.
+    this.lastGoToCallTime = null;
   }
 
   override(x: number = 0, y: number = 0, s: number = 1) {

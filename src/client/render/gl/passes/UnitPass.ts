@@ -89,6 +89,14 @@ const UNIT_ORDER = [
 
 const ATLAS_COLS = UNIT_ORDER.length;
 
+/** Pirate flag flown by warships and attacking transports, not trade ships: an instance of its own, past the atlas's
+ *  last column because the fragment shader draws it without the atlas. */
+const PIRATE_FLAG_COL = ATLAS_COLS;
+const FLAG_SHIPS: ReadonlySet<string> = new Set([UT_TRANSPORT, UT_WARSHIP]);
+/** From the ship's tile to the flag's centre, so the pole stands on the ship. */
+const FLAG_OFFSET_X = 6;
+const FLAG_OFFSET_Y = -7;
+
 /** Atlas column of the hydrogen bomb — drives the GPU glow halo. */
 const HYDROGEN_BOMB_COL = UNIT_ORDER.indexOf(UT_HYDROGEN_BOMB);
 
@@ -294,6 +302,7 @@ export class UnitPass {
       shaderSrc(unitFragSrc, {
         PALETTE_SIZE: getPaletteSize(),
         ATLAS_COLS,
+        PIRATE_FLAG_COL,
         WARSHIP_COL,
         WARSHIP_EFFECT_ROW_BASE: WARSHIP_EFFECT_BLOCK * MAX_TRAIL_COLORS,
         TRAIN_FIRST_COL,
@@ -410,6 +419,7 @@ export class UnitPass {
     ownerID: number,
     atlasIdx: number,
     flags: number,
+    hash = flickerHashByte(x, y),
   ): void {
     this.groundBuf.ensureCapacity(this.groundCount + 1);
     const off = this.groundCount * FLOATS_PER_INSTANCE;
@@ -419,7 +429,7 @@ export class UnitPass {
     const byteOff = this.groundCount * BYTES_PER_INSTANCE;
     this.groundBuf.uint8[byteOff + 12] = atlasIdx;
     this.groundBuf.uint8[byteOff + 13] = flags;
-    this.groundBuf.uint8[byteOff + 14] = flickerHashByte(x, y);
+    this.groundBuf.uint8[byteOff + 14] = hash;
     this.groundCount++;
   }
 
@@ -543,6 +553,17 @@ export class UnitPass {
         }
       } else {
         this.emitGround(x, y, unit.ownerID, atlasIdx, flags);
+        if (FLAG_SHIPS.has(unit.unitType)) {
+          this.emitGround(
+            x + FLAG_OFFSET_X,
+            y + FLAG_OFFSET_Y,
+            unit.ownerID,
+            PIRATE_FLAG_COL,
+            FLAG_NORMAL,
+            // By unit, not position: the flag must not skip as the ship sails.
+            (unit.id * 37) & 255,
+          );
+        }
       }
     }
 

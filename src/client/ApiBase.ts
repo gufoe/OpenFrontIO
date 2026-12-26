@@ -1,4 +1,5 @@
 import { ClientEnv } from "./ClientEnv";
+import { isLocalPage } from "./LocalPage";
 
 // The account/shop API origin (api.<audience>). Lives apart from Api.ts so
 // modules that Api.ts itself depends on (ServerList) can reach it without an
@@ -12,7 +13,16 @@ export function getApiBase() {
     if (apiDomain) {
       return `https://${apiDomain}`;
     }
-    return localStorage.getItem("apiHost") ?? "http://localhost:8787";
+    const apiHost = localStorage.getItem("apiHost");
+    if (apiHost) return apiHost;
+    if (!isLocalPage()) {
+      // A dev server shared under a public name has no API. The visitor's own
+      // localhost must not be asked instead: the browser holds that request
+      // back (a permission prompt) or it hangs, and creating or joining a
+      // lobby waits for it. Browsers refuse port 1 at once, without a request.
+      return `https://${globalThis.location.hostname}:1`;
+    }
+    return "http://localhost:8787";
   }
 
   return `https://api.${domainname}`;

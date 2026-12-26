@@ -1138,7 +1138,7 @@ describe("HostLobbyModal preset integration", () => {
     );
   });
 
-  it("defaults donateGold and donateTroops to isTeam when omitted, preserving explicit overrides", async () => {
+  it("allows donations and turns MIRVs off when omitted, preserving explicit overrides", async () => {
     await modal.importPresetConfig({
       ...modal.exportPresetConfig(),
       gameMode: GameMode.Team,
@@ -1154,8 +1154,9 @@ describe("HostLobbyModal preset integration", () => {
       donateGold: undefined,
       donateTroops: undefined,
     });
-    expect(modal.donateGold).toBe(false);
-    expect(modal.donateTroops).toBe(false);
+    expect(modal.donateGold).toBe(true);
+    expect(modal.donateTroops).toBe(true);
+    expect(modal.disabledUnits).toEqual([UnitType.MIRV]);
 
     await modal.importPresetConfig({
       ...modal.exportPresetConfig(),

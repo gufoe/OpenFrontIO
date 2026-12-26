@@ -20,8 +20,9 @@ from paint import paint
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parents[1] / "assets/maps/ventotene"
 
-METRES_PER_TILE = 2.0
-MARGIN_M = 220
+# Under 4096 tiles wide, the largest texture many phones take.
+METRES_PER_TILE = 1.1
+MARGIN_M = 80
 BREAKWATER_M = 16
 SUPERSAMPLE = 4
 # Elevation in metres -> terrain magnitude (0-10 plains, 10-20 highland, 20-30 mountain)
@@ -125,11 +126,13 @@ def main():
     valid = np.isfinite(crop) & (crop > 0.1) & (crop < 5000)
     nearest = ndimage.distance_transform_edt(~valid, return_distances=False, return_indices=True)
     elevation = ndimage.map_coordinates(crop[tuple(nearest)], [rows - r0, cols - c0], order=1)
-    elevation = ndimage.gaussian_filter(elevation, 2)
+    elevation = ndimage.gaussian_filter(elevation, 4 / METRES_PER_TILE)
 
     for g in walls:
         px = Image.new("L", (width, height))
-        ImageDraw.Draw(px).line([to_px(p["lat"], p["lon"]) for p in g], fill=255, width=14)
+        ImageDraw.Draw(px).line(
+            [to_px(p["lat"], p["lon"]) for p in g], fill=255, width=round(28 / METRES_PER_TILE)
+        )
         elevation[np.array(px) > 0] = 2
 
     magnitude = np.interp(elevation, ELEVATION_M, MAGNITUDE)

@@ -25,6 +25,7 @@ function player(
   return {
     id: () => id,
     smallID: () => 0,
+    type: () => PlayerType.Bot,
     name: () => id,
     displayName: () => (clanTag === null ? id : `[${clanTag}] ${id}`),
     clanTag: () => clanTag,
@@ -1907,6 +1908,7 @@ describe("gold rate history", () => {
       tradeGold: () => 0,
       trainGold: () => 0,
       piracyGold: () => 0,
+      type: () => PlayerType.Bot,
       isAlive: () => alive,
       isOnSameTeam: () => false,
       territoryColor: () => colord("#4a90d9"),

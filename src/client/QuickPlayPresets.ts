@@ -3,6 +3,7 @@ import {
   GameMapType,
   GameMode,
 } from "@openfront/engine-api/game/GameTypes";
+import { LOBBY_DEFAULTS } from "@openfront/shared/Room";
 import {
   type LobbyPreset,
   type LobbyPresetConfig,
@@ -19,9 +20,9 @@ function houseRules(gameMap: GameMapType): LobbyPresetConfig {
     bots: 400,
     nations: "default",
     goldMultiplier: true,
-    goldMultiplierValue: 5,
+    goldMultiplierValue: LOBBY_DEFAULTS.goldMultiplier,
     startingGold: true,
-    startingGoldValue: 1,
+    startingGoldValue: LOBBY_DEFAULTS.startingGold / 1_000_000,
   };
 }
 
@@ -37,6 +38,26 @@ export const DEFAULT_QUICK_PLAY_PRESETS: readonly LobbyPreset[] = [
   { name: "World", config: houseRules(GameMapType.World) },
 ];
 
+// What the default presets had for gold before: browsers that opened the
+// homepage back then saved them.
+const FORMER_GOLD = { goldMultiplierValue: 5, startingGoldValue: 1 };
+
+/** Is this a default preset as it was saved, never changed by the player? */
+function isFormerDefault(
+  saved: LobbyPreset,
+  { name, config }: LobbyPreset,
+): boolean {
+  const former: LobbyPresetConfig = { ...config, ...FORMER_GOLD };
+  const keys = new Set([
+    ...Object.keys(former),
+    ...Object.keys(saved.config),
+  ]) as Set<keyof LobbyPresetConfig>;
+  return (
+    saved.name === name &&
+    [...keys].every((key) => saved.config[key] === former[key])
+  );
+}
+
 /**
  * The presets the homepage offers: the ones saved in the Solo and Create
  * Lobby screens. With none saved, the defaults are saved first, so those
@@ -46,7 +67,16 @@ export function quickPlayPresets(
   userSettings: UserSettings,
 ): readonly LobbyPreset[] {
   const saved = userSettings.getLobbyPresets();
-  if (saved.length > 0) return saved;
+  if (saved.length > 0) {
+    const outdated = DEFAULT_QUICK_PLAY_PRESETS.filter((preset) =>
+      saved.some((other) => isFormerDefault(other, preset)),
+    );
+    if (outdated.length === 0) return saved;
+    for (const { name, config } of outdated) {
+      saveLobbyPreset(name, config, userSettings);
+    }
+    return userSettings.getLobbyPresets();
+  }
   for (const { name, config } of DEFAULT_QUICK_PLAY_PRESETS) {
     saveLobbyPreset(name, config, userSettings);
   }

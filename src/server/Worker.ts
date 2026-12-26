@@ -8,6 +8,7 @@ import { adjustForTeams } from "@openfront/engine-lib/game/TeamAssignment";
 import { CloseCode, CloseReason } from "@openfront/shared/CloseCodes";
 import { GameEnv } from "@openfront/shared/configuration/Env";
 import type { PlayerCardRefs } from "@openfront/shared/PlayerCardSchemas";
+import { LOBBY_DEFAULTS, ROOM_WORKER } from "@openfront/shared/Room";
 import { generateID, replacer } from "@openfront/shared/SharedUtil";
 import type { StaffRole } from "@openfront/shared/StaffTag";
 import {
@@ -73,6 +74,7 @@ import { setNoStoreHeaders } from "./NoStoreHeaders";
 import { PrivilegeRefresher } from "./PrivilegeRefresher";
 import { startRankedCheckinLoops } from "./RankedCheckin";
 import { rejoinOrClose } from "./Rejoin";
+import { describeRoom, waitForChange } from "./Room";
 import { ServerEnv } from "./ServerEnv";
 import { SingleplayerPresence } from "./SingleplayerPresence";
 import {
@@ -384,6 +386,7 @@ export async function startWorker() {
     rateLimit({
       windowMs: 1000, // 1 second
       max: 20, // 20 requests per IP per second
+      skip: () => ServerEnv.env() === GameEnv.Dev,
     }),
   );
 
@@ -395,7 +398,13 @@ export async function startWorker() {
   // Create a new private game. The worker mints an id that belongs to itself
   // and returns it, so callers don't need to know the sharding. nginx (and the
   // vite dev proxy) randomly route here to spread new games across workers.
+  //
+  // There is one room at a time and ROOM_WORKER owns it, so every other worker
+  // sends the request there, and it is refused while the room is taken.
   app.post("/api/create_game", async (req, res) => {
+    if (workerId !== ROOM_WORKER) {
+      return res.redirect(307, `/w${ROOM_WORKER}${req.url}`);
+    }
     // Identify the creator from their token. Never accept persistentID directly.
     const authHeader = req.headers.authorization;
     if (!authHeader?.startsWith("Bearer ")) {
@@ -471,13 +480,20 @@ export async function startWorker() {
       // through and gets replaced by a fresh lobby.
     }
 
+    // Nothing may be awaited between this check and createGame. The host of the
+    // game in the room may replace it with its successor.
+    const room = gm.room();
+    if (room !== null && room !== previousGame) {
+      return res.status(409).json({ error: "room_taken" });
+    }
+
     const id = ServerEnv.generateGameIdForWorker(workerId);
     if (id === null) {
       log.warn(`Failed to mint game id on worker ${workerId}`);
       return res.status(500).json({ error: "Could not allocate game id" });
     }
 
-    const game = gm.createGame(id, gc, creatorPersistentID);
+    const game = gm.createGame(id, gc ?? LOBBY_DEFAULTS, creatorPersistentID);
     if (game === null) {
       log.warn(`cannot create game, id ${id} already exists`);
       return res.status(409).json({ error: "Game ID already exists" });
@@ -499,6 +515,19 @@ export async function startWorker() {
       workerPath: ServerEnv.workerPath(id),
     });
   });
+
+  if (workerId === ROOM_WORKER) {
+    app.get("/api/room", async (req, res) => {
+      const { known } = req.query;
+      const current = () => JSON.stringify(describeRoom(gm.room()));
+      const room = await waitForChange(
+        current,
+        typeof known === "string" ? known : undefined,
+        () => res.destroyed,
+      );
+      if (!res.destroyed) res.type("json").send(room);
+    });
+  }
 
   registerListingRoute({ app, gm, lobbyService, log });
 
@@ -774,10 +803,15 @@ export async function startWorker() {
         // join_verify doesn't cover: Dev and API failure (fail-open joins).
         // An approved join_verify overwrites it with the API's display-ready
         // pair below.
-        let { username, clanTag } = censorPlayer(
-          clientMsg.username,
-          clientMsg.clanTag ?? null,
-        );
+        // Our own server runs as Dev and has no name filter: friends pick any
+        // name they like.
+        let { username, clanTag } =
+          ServerEnv.env() === GameEnv.Dev
+            ? {
+                username: clientMsg.username,
+                clanTag: clientMsg.clanTag?.toUpperCase() ?? null,
+              }
+            : censorPlayer(clientMsg.username, clientMsg.clanTag ?? null);
 
         // Gate the join and screen the display name in one API call: status
         // is the Turnstile verdict, and the response carries the

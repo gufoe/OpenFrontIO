@@ -92,6 +92,7 @@ import {
 } from "./CheckoutTracking";
 import { ClientEnv } from "./ClientEnv";
 import type { CardItemType } from "./components/card/CardItems";
+import { RoomTakenError } from "./Room";
 import { ensureServerList } from "./ServerList";
 import { storeItemKey } from "./StoreTracking";
 import { UserSettings } from "./UserSettings";
@@ -2944,6 +2945,7 @@ export async function createLobby(): Promise<{
     if (!response.ok) {
       const errorText = await response.text();
       console.error("Server error response:", errorText);
+      if (errorText.includes("room_taken")) throw new RoomTakenError();
       throw new Error(`HTTP error! status: ${response.status}`);
     }
 

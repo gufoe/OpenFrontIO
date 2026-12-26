@@ -94,7 +94,30 @@ bool spriteEffectColor(int rowBase, int owner, float coord, bool iconSpace, out 
   return true;
 }
 
+// Skull and crossbones, 11x9: one int per row, bit i = column i.
+const int SKULL[9] = int[9](0, 248, 508, 292, 508, 248, 594, 396, 0);
+
+// The pirate flag in a 13x13 cell: the pole in column 0, the cloth waving
+// beside it. Transparent elsewhere.
+vec4 pirateFlag(ivec2 cell) {
+  if (cell.x == 0) return vec4(0.42, 0.27, 0.14, 1.0);
+  int column = cell.x - 1;
+  if (column > 10) return vec4(0.0);
+  // The free end swings a pixel up and down, the end at the pole stays put.
+  float swing = sin(uTime * 5.0 - float(column) * 0.6 + vHash * 6.2832);
+  int row = cell.y - 1 - int(round(swing * min(float(column) / 4.0, 1.0)));
+  if (row < 0 || row > 8) return vec4(0.0);
+  bool bone = ((SKULL[row] >> column) & 1) == 1;
+  return vec4(bone ? vec3(1.0) : vec3(0.05), 1.0);
+}
+
 void main() {
+  if (int(vAtlasCol + 0.5) == PIRATE_FLAG_COL) {
+    fragColor = pirateFlag(ivec2(clamp(vCellUV, 0.0, 0.9999) * 13.0));
+    if (fragColor.a == 0.0) discard;
+    return;
+  }
+
   // Untargetable nukes render translucent so players know SAMs can't hit them
   float alphaMul = abs(vFlags - FLAG_FLICKER_UNTARGETABLE) < 0.1
     ? uUntargetableAlpha

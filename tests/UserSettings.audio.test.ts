@@ -179,6 +179,17 @@ describe("master volume default", () => {
     expect(s.audioVolume("interface")).toBeCloseTo(0.5);
   });
 
+  it("starts audible on the public site, but a stored choice wins", () => {
+    vi.stubGlobal("location", { hostname: "game.example" });
+    try {
+      expect(new UserSettings().audioVolume("master")).toBeCloseTo(0.9);
+      new UserSettings().setAudioVolume("master", 0);
+      expect(new UserSettings().audioVolume("master")).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("starts the desktop shell audible, at the default master level", () => {
     pretendDesktopShell();
     expect(new UserSettings().audioVolume("master")).toBeCloseTo(0.9);

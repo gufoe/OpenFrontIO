@@ -63,9 +63,10 @@ ROADS = {
 }
 
 
-def noise(rng, shape, size):
-    """Smooth noise with blobs about `size` pixels wide, mean 0, deviation 1."""
+def noise(rng, shape, metres_wide, metres):
+    """Smooth noise with blobs about `metres_wide` across, mean 0, deviation 1."""
     h, w = shape
+    size = max(round(metres_wide / metres), 2)
     small = rng.standard_normal((math.ceil(h / size) + 4, math.ceil(w / size) + 4))
     big = ndimage.zoom(small, size, order=3)[size:size + h, size:size + w]
     return (big - big.mean()) / big.std()
@@ -94,17 +95,17 @@ def kind_of(tags):
 
 def paint_sea(land, metres, rng):
     away = ndimage.distance_transform_edt(~land) * metres
-    away = away * (1 + 0.22 * noise(rng, land.shape, 60)) + 5 * noise(rng, land.shape, 16)
+    away = away * (1 + 0.22 * noise(rng, land.shape, 120, metres)) + 5 * noise(rng, land.shape, 32, metres)
     sea = ramp(away, [
         (0, (126, 206, 196)), (14, (78, 184, 188)), (45, (44, 146, 170)),
         (110, (28, 106, 146)), (240, (20, 74, 118)), (600, (14, 52, 92)),
     ])
-    meadow = np.clip(noise(rng, land.shape, 22) - 0.5, 0, 1)
+    meadow = np.clip(noise(rng, land.shape, 44, metres) - 0.5, 0, 1)
     meadow *= np.interp(away, [10, 35, 110, 200], [0, 0.55, 0.45, 0])
     sea = blend(sea, (20, 78, 96), meadow)
-    sea += 2.2 * (noise(rng, land.shape, 5) + noise(rng, land.shape, 140))[..., None]
+    sea += 2.2 * (noise(rng, land.shape, 10, metres) + noise(rng, land.shape, 280, metres))[..., None]
     shore = ndimage.distance_transform_edt(~land)
-    foam = (shore <= 1.5 + 0.9 * noise(rng, land.shape, 9)) * 0.6
+    foam = (shore * metres <= 3 + 1.8 * noise(rng, land.shape, 18, metres)) * 0.6
     return blend(sea, (236, 246, 240), foam)
 
 
@@ -124,9 +125,9 @@ def paint_land(land, elevation, metres, to_px, rng):
         return np.asarray(img.resize((w, h), Image.BOX), np.float32) / 255
 
     # Unmapped ground: scrub and dry grass, bare rock where it is steep.
-    dy, dx = np.gradient(ndimage.gaussian_filter(elevation, 1.5), metres)
+    dy, dx = np.gradient(ndimage.gaussian_filter(elevation, 3 / metres), metres)
     slope = np.degrees(np.arctan(np.hypot(dx, dy)))
-    patches = 0.65 * noise(rng, land.shape, 45) + 0.35 * noise(rng, land.shape, 11)
+    patches = 0.65 * noise(rng, land.shape, 90, metres) + 0.35 * noise(rng, land.shape, 22, metres)
     ground = ramp(patches, [
         (-1.6, (172, 162, 96)), (-0.5, (134, 144, 74)),
         (0.4, (98, 122, 56)), (1.5, (68, 98, 44)),
@@ -165,14 +166,14 @@ def paint_land(land, elevation, metres, to_px, rng):
             i = int(edges.argmax())
             angle = math.atan2(y[i + 1] - y[i], x[i + 1] - x[i])
             across = ys[box] * math.cos(angle) - xs[box] * math.sin(angle)
-            colour += (10 * np.sign(np.sin(across * 2 * math.pi / 4)))[..., None]
+            colour += (10 * np.sign(np.sin(across * metres * 2 * math.pi / 8)))[..., None]
         else:
             colour[:] = GROUND[kind]
             colour += (9 * patches[box])[..., None]
         ground[box] = ground[box] + (colour - ground[box]) * (cover * 0.92)[..., None]
         kinds[box][cover > 0.5] = kind
 
-    ground += (3.5 * rng.standard_normal(land.shape) + 4 * noise(rng, land.shape, 4))[..., None]
+    ground += (3.5 * rng.standard_normal(land.shape) + 4 * noise(rng, land.shape, 8, metres))[..., None]
 
     # Light from the north-west.
     light = (-dx * -0.6 + -dy * -0.6 + 1.0) / np.sqrt(1 + dx**2 + dy**2)
@@ -186,7 +187,7 @@ def paint_land(land, elevation, metres, to_px, rng):
     img, draw = mask()
     for tags, points in shapes:
         if tags.get("natural") == "cliff":
-            draw.line(big(points), fill=255, width=round(1.6 * SS), joint="curve")
+            draw.line(big(points), fill=255, width=round(3.2 / metres * SS), joint="curve")
     lay(img, (92, 78, 60), 0.6)
 
     # Roads: a darker edge under every road first, so that junctions stay open.
@@ -218,19 +219,19 @@ def paint_land(land, elevation, metres, to_px, rng):
     per_tile = np.zeros(land.shape, np.float32)
     for kind, density in TREES_PER_HA.items():
         per_tile[kinds == kind] = density * metres**2 / 10000
-    clumps = np.clip(1 + 0.8 * noise(rng, land.shape, 14), 0.05, 3)
+    clumps = np.clip(1 + 0.8 * noise(rng, land.shape, 28, metres), 0.05, 3)
     grow = (per_tile * clumps > rng.random(land.shape)) & land & (paved < 0.05) & (shore > 8)
     trees = [(x + 0.5, y + 0.5) for y, x in np.argwhere(grow)]
     trees += [p[0] for t, p in shapes if t.get("natural") == "tree"]
     for x, y in trees:
-        r = rng.uniform(1.0, 2.3)
+        r = rng.uniform(2.0, 4.6) / metres
         colour = np.array(CANOPY[rng.integers(len(CANOPY))]) + rng.integers(-6, 7)
 
         def disc(d, cx, cy, radius, fill):
             d.ellipse([(cx - radius) * SS, (cy - radius) * SS,
                        (cx + radius) * SS, (cy + radius) * SS], fill=fill)
 
-        disc(shadow_draw, x + 0.7, y + 0.7, r, 255)
+        disc(shadow_draw, x + 1.4 / metres, y + 1.4 / metres, r, 255)
         disc(crown_draw, x, y, r, 255)
         disc(paint, x, y, r, tuple(int(c) for c in colour))
         disc(paint, x - r * 0.3, y - r * 0.3, r * 0.5, tuple(int(c) + 26 for c in colour))
@@ -244,7 +245,7 @@ def paint_land(land, elevation, metres, to_px, rng):
     # Houses.
     shadow, draw = mask()
     for _, points in houses:
-        for step in (0.5, 1.0, 1.5):
+        for step in np.arange(0.5, 3 / metres + 0.25, 0.5):
             draw.polygon(big(points, step, step), fill=255)
     lay(shadow, (40, 36, 30), 0.55)
     roofs = Image.new("RGB", (w * SS, h * SS))

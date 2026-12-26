@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { PlayerType } from "@openfront/engine-api/game/GameTypes";
 import { colord } from "colord";
 import { PlayerStats } from "../src/client/hud/layers/PlayerStats";
 import { UserSettings } from "../src/client/UserSettings";
@@ -12,6 +13,7 @@ function player(id: string, tiles: number): PlayerView {
     displayName: () => id,
     clanTag: () => null,
     numTilesOwned: () => tiles,
+    type: () => PlayerType.Bot,
     gold: () => BigInt(tiles),
     tradeGold: () => 0,
     trainGold: () => 0,

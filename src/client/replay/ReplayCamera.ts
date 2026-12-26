@@ -5,7 +5,9 @@
  * depends on GameView and InputHandler, which the viewer doesn't have.
  */
 
-import { CAMERA_MAX_SPEED, CAMERA_SMOOTHING } from "../TransformHandler";
+// Slower than the camera in a game: a replay glides from place to place.
+const CAMERA_MAX_SPEED = 15;
+const CAMERA_SMOOTHING = 0.03;
 
 /** CSS pixels per tile. */
 const MIN_ZOOM = 0.1;
